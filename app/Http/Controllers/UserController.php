@@ -44,7 +44,7 @@ class UserController extends Controller
     public function listPeticiones($id){
         $user = User::findOrFail($id);
         $peticiones = $user->peticiones()->get();
-        return response()->json(['message' => 'Peticiones de Usuarios Encontrados', 'data' => $peticiones], 202);
+        return response()->json(['message' => 'peticiones de Usuarios Encontrados', 'data' => $peticiones], 202);
     }
 
     public function peticionesFirmadas(Request $request)
@@ -54,7 +54,7 @@ class UserController extends Controller
             $usuario = User::findOrFail($id);
             $peticiones = $usuario->firmas()->with(['user', 'categoria', 'files'])->paginate(8);
             $categorias = Categoria::all();
-            $titulo = 'Peticiones que has firmado';
+            $titulo = 'peticiones que has firmado';
         } catch (\Exception $exception) {
             return redirect()->route('peticiones.index')->with('error', $exception->getMessage());
         }

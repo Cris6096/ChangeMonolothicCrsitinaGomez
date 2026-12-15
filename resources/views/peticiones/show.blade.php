@@ -6,6 +6,21 @@
     @php
         $porcentaje = min(100, ($peticione->firmantes / 300000) * 100);
         $url = urlencode(url()->current());
+        $imagenes = ($peticione->files ?? collect())->map(function ($archivo) {
+            $rutaLimpia = ltrim($archivo->file_path, '/');
+
+            if (file_exists(public_path('storage/' . $rutaLimpia))) {
+                $archivo->url_resuelta = asset('storage/' . $rutaLimpia);
+            } elseif (file_exists(public_path($rutaLimpia))) {
+                $archivo->url_resuelta = asset($rutaLimpia);
+            } elseif (file_exists(public_path('storage/peticiones/' . $archivo->name))) {
+                $archivo->url_resuelta = asset('storage/peticiones/' . $archivo->name);
+            } else {
+                $archivo->url_resuelta = asset('peticiones/' . $archivo->name);
+            }
+
+            return $archivo;
+        });
 
         $opiniones = [
             ['texto' => 'Yo sufrí violencia por mi pareja varios años hasta un día que los vecinos llamaron a la policía vino GC Y LOCAL entraron en la casa y yo estaba fuera porque ...', 'nombre' => 'Victoria', 'ciudad' => 'Las Palmas de Gran Canaria', 'likes' => 9, 'completo' => true],
@@ -23,12 +38,45 @@
         ];
     @endphp
 
-
-
-    <!-- CABECERA DE LA PETICIÓN -->
+        <!-- CABECERA DE LA PETICIÓN -->
     <header>
         <div class="hero-detalle">
-            <img src="{{ $peticione->imagen_url }}" class="card-img-top" alt="{{ $peticione->titulo }}">
+            @if ($imagenes->count() > 1)
+                <div id="carruselPeticion" class="carousel slide" data-bs-ride="carousel">
+                    <div class="carousel-indicators">
+                        @foreach ($imagenes as $idx => $img)
+                            <button type="button"
+                                    data-bs-target="#carruselPeticion"
+                                    data-bs-slide-to="{{ $idx }}"
+                                    class="{{ $idx === 0 ? 'active' : '' }}"
+                                    aria-current="{{ $idx === 0 ? 'true' : 'false' }}"
+                                    aria-label="Imagen {{ $idx + 1 }}"></button>
+                        @endforeach
+                    </div>
+
+                    <div class="carousel-inner">
+                        @foreach ($imagenes as $idx => $img)
+                            <div class="carousel-item {{ $idx === 0 ? 'active' : '' }}">
+                                <img src="{{ $img->url_resuelta }}" class="card-img-top d-block w-100" alt="{{ $peticione->titulo }}">
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <button class="carousel-control-prev" type="button" data-bs-target="#carruselPeticion" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Anterior</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#carruselPeticion" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Siguiente</span>
+                    </button>
+                </div>
+            @elseif ($imagenes->count() === 1)
+                <img src="{{ $imagenes->first()->url_resuelta }}" class="card-img-top" alt="{{ $peticione->titulo }}">
+            @else
+                <img src="{{ $peticione->imagen_url }}" class="card-img-top" alt="{{ $peticione->titulo }}">
+            @endif
+
             <div class="hero-texto">
                 <div class="linea-roja"></div>
                 <h1>{{ $peticione->titulo }}</h1>
@@ -70,12 +118,26 @@
                                 <i class="bi bi-pen"></i> Firma la petición
                             </button>
                         @endif
-                        <p class="pequeno mt-3 mb-0">
-                            Procesamos tus datos personales de acuerdo con nuestra
-                            <a href="#" class="text-dark">Política de privacidad</a> y los
-                            <a href="#" class="text-dark">Términos de uso</a>.
-                        </p>
                     </form>
+
+                    @if (Auth::id() === $peticione->user_id)
+                        <form method="POST"
+                              action="{{ route('peticiones.delete', $peticione->id) }}"
+                              class="mt-2"
+                              onsubmit="return confirm('¿Seguro que quieres eliminar esta petición y sus imágenes?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-danger w-100 fw-bold">
+                                <i class="bi bi-trash"></i> Eliminar petición
+                            </button>
+                        </form>
+                    @endif
+
+                    <p class="pequeno mt-3 mb-0">
+                        Procesamos tus datos personales de acuerdo con nuestra
+                        <a href="#" class="text-dark">Política de privacidad</a> y los
+                        <a href="#" class="text-dark">Términos de uso</a>.
+                    </p>
                 @else
                     <p class="mt-3">Necesitas una cuenta para firmar esta petición.</p>
                     <a href="{{ route('login') }}" class="btn boton-firma w-100 fw-bold fs-5 mb-2">
@@ -195,7 +257,6 @@
     </div>
 
     <!-- OPINIONES DE FIRMANTES -->
-
     <section class="mt-5">
         <h2 class="titulo-seccion mb-4">Opiniones de firmantes</h2>
         <div class="row opiniones-carrusel" role="region"
@@ -238,11 +299,30 @@
             <h2 class="h3 fw-bold mb-4">Peticiones patrocinadas por otros usuarios de Change.org</h2>
             <div class="row">
                 @foreach ($otras as $otra)
+                    @php
+                        $archivoOtra = $otra->files->first();
+                        $urlOtra = $otra->imagen_url;
+
+                        if ($archivoOtra) {
+                            $rutaLimpiaOtra = ltrim($archivoOtra->file_path, '/');
+
+                            if (file_exists(public_path('storage/' . $rutaLimpiaOtra))) {
+                                $urlOtra = asset('storage/' . $rutaLimpiaOtra);
+                            } elseif (file_exists(public_path($rutaLimpiaOtra))) {
+                                $urlOtra = asset($rutaLimpiaOtra);
+                            } elseif (file_exists(public_path('storage/peticiones/' . $archivoOtra->name))) {
+                                $urlOtra = asset('storage/peticiones/' . $archivoOtra->name);
+                            } else {
+                                $urlOtra = asset('peticiones/' . $archivoOtra->name);
+                            }
+                        }
+                    @endphp
+
                     <div class="col-12 col-md-6 col-lg-3 mb-4">
                         <div class="card h-100 tarjeta-pet">
                             <div class="position-relative">
                                 <a href="{{ route('peticiones.show', $otra->id) }}">
-                                    <img src="{{ $otra->imagen_url }}" class="card-img-top" alt="{{ $otra->titulo }}">
+                                    <img src="{{ $urlOtra }}" class="card-img-top" alt="{{ $otra->titulo }}">
                                 </a>
                                 <a href="{{ route('peticiones.show', $otra->id) }}" class="flecha-card d-none d-md-flex">
                                     <i class="bi bi-arrow-right"></i>
@@ -294,7 +374,6 @@
     </div>
 
     <script>
-        // Barra de firma: aparece cuando la tarjeta de firma sale por arriba
         var barra = document.getElementById("barraFirma");
         var tarjeta = document.getElementById("firmar");
         var populares = document.getElementById("populares");

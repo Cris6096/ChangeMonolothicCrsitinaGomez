@@ -1,6 +1,6 @@
 @extends('layouts.public')
 
-@section('title', 'Change.org - Peticiones')
+@section('title', 'Change.org - peticiones')
 
 @section('content')
 
@@ -64,11 +64,31 @@
         <h2 class="h4 fw-bold mb-4">Peticiones patrocinadas por otros usuarios de Change.org</h2>
         <div class="row">
             @forelse ($peticiones as $peticion)
+                @php
+                    $archivo = $peticion->files->first();
+                    $urlImagen = $peticion->imagen_url;
+
+                    if ($archivo) {
+                        $rutaLimpia = ltrim($archivo->file_path, '/');
+
+                        if (file_exists(public_path('storage/' . $rutaLimpia))) {
+                            $urlImagen = asset('storage/' . $rutaLimpia);
+                        } elseif (file_exists(public_path($rutaLimpia))) {
+                            $urlImagen = asset($rutaLimpia);
+                        } elseif (file_exists(public_path('storage/peticiones/' . $archivo->name))) {
+                            $urlImagen = asset('storage/peticiones/' . $archivo->name);
+                        } else {
+                            $urlImagen = asset('peticiones/' . $archivo->name);
+                        }
+                    }
+                @endphp
+
                 <div class="col-12 col-md-6 col-lg-3 mb-4">
                     <div class="card h-100 tarjeta-pet">
                         <div class="position-relative">
                             <a href="{{ route('peticiones.show', $peticion->id) }}">
-                                <img src="{{ $peticion->imagen_url }}" class="card-img-top" alt="{{ $peticion->titulo }}">                            </a>
+                                <img src="{{ $urlImagen }}" class="card-img-top" alt="{{ $peticion->titulo }}">
+                            </a>
                             <a href="{{ route('peticiones.show', $peticion->id) }}" class="flecha-card d-none d-md-flex">
                                 <i class="bi bi-arrow-right"></i>
                             </a>

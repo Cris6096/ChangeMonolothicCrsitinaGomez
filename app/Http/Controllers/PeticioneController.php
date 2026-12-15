@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use App\Models\File;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PeticioneController extends Controller
 {
@@ -18,7 +19,7 @@ class PeticioneController extends Controller
 
     public function index()
     {
-        $peticiones = Peticione::with(['user', 'categoria', 'files'])->paginate(2);
+        $peticiones = Peticione::with(['user', 'categoria', 'files'])->paginate(4);
         $categorias = Categoria::all();
 
         return view('peticiones.index', compact('peticiones', 'categorias'));
@@ -43,7 +44,7 @@ class PeticioneController extends Controller
     {
         try {
             $user_id = Auth::user()->id;
-            $peticiones = Peticione::with(['categoria', 'files'])->where('user_id', $user_id)->paginate(8);
+            $peticiones = Peticione::with(['categoria', 'files'])->where('user_id', $user_id)->paginate(4);
         } catch (\Exception $exception) {
             return back()->withError($exception->getMessage())->withInput();
         }
@@ -58,12 +59,14 @@ class PeticioneController extends Controller
             'descripcion'  => 'required',
             'destinatario' => 'required',
             'categoria_id' => 'required|exists:categorias,id',
-            'file' => 'required|image|max:5120',
+            'files'        => 'required|array|min:1',
+            'files.*'      => 'file|mimetypes:image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp|max:5120',
         ]);
 
+        DB::beginTransaction();
+
         try {
-            $input = $request->all();
-            $categoria = Categoria::findOrFail($input['categoria_id']);
+            $categoria = Categoria::findOrFail($request->input('categoria_id'));
             $user = Auth::user();
 
             $peticione = new Peticione();
@@ -76,11 +79,12 @@ class PeticioneController extends Controller
             $peticione->user()->associate($user);
             $peticione->categoria()->associate($categoria);
             $peticione->save();
+
             $res_file = $this->fileUpload($request, $peticione->id);
 
             if (!$res_file) {
                 DB::rollBack();
-                return back()->with('error', 'Error subida del archivo')->withInput();
+                return back()->with('error', 'Error subida de los archivos')->withInput();
             }
 
             DB::commit();
@@ -89,28 +93,39 @@ class PeticioneController extends Controller
             return back()->with('error', $exception->getMessage())->withInput();
         }
 
-        return redirect()->route('peticiones.mine')->with('success', 'Petición creada correctamente.');
+        return redirect()->route('peticiones.index')->with('success', 'Petición creada correctamente.');
     }
-
 
     public function fileUpload(Request $req, $peticione_id = null)
     {
-        $file = $req->file('file');
-        if (!$file) {
+        $files = $req->file('files');
+        if (!$files || !is_array($files)) {
             return false;
         }
 
-        $filename = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
-            . '.' . $file->getClientOriginalExtension();
-        $file->move(public_path('peticiones'), $filename);
-        $filePath = 'peticiones/' . $filename; // storage/app/public/peticiones
+        foreach ($files as $index => $file) {
+            $filename = time() . '_' . $index . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
+                . '.' . $file->getClientOriginalExtension();
 
-        $fileModel = new File;
-        $fileModel->peticione_id = $peticione_id;
-        $fileModel->name = $filename;
-        $fileModel->file_path = $filePath;
+            $guardado = Storage::disk('public')->putFileAs('peticiones', $file, $filename);
 
-        return $fileModel->save();
+            if (!$guardado) {
+                return false;
+            }
+
+            $filePath = 'peticiones/' . $filename;
+
+            $fileModel = new File();
+            $fileModel->peticione_id = $peticione_id;
+            $fileModel->name = $filename;
+            $fileModel->file_path = $filePath;
+
+            if (!$fileModel->save()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function create()
@@ -186,49 +201,49 @@ class PeticioneController extends Controller
 
     public function update(Request $request, $id)
     {
-        $input = $request->all();
-        $peticione = Peticione::with('files')->findOrFail($id);
-
-        if ($peticione->user_id != Auth::id()) {
-            abort(403, 'No puedes editar una petición que no es tuya.');
-        }
+        $peticion = Peticione::with('files')->findOrFail($id);
+        $this->authorize('update', $peticion);
 
         $request->validate([
-            'titulo'       => 'required|string|max:255',
-            'descripcion'  => 'required|string',
-            'destinatario' => 'required|string|max:255',
-            'categoria_id' => 'required|exists:categorias,id',
-            'file'         => 'nullable|image|max:5120', // al editar, la imagen es opcional
+            'titulo'           => 'required|string|max:255',
+            'descripcion'      => 'required|string',
+            'destinatario'     => 'required|string|max:255',
+            'categoria_id'     => 'required|exists:categorias,id',
+            'files'            => 'nullable|array',
+            'files.*'          => 'file|mimetypes:image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp|max:5120',
+            'eliminar_files'   => 'nullable|array',
+            'eliminar_files.*' => 'integer|exists:files,id',
         ]);
 
         $rutasAntiguas = [];
 
         DB::beginTransaction();
         try {
-            $peticione->titulo = $request->input('titulo');
-            $peticione->descripcion = $request->input('descripcion');
-            $peticione->destinatario = $request->input('destinatario');
-            $peticione->categoria_id = $input['categoria_id'];
+            $peticion->titulo = $request->input('titulo');
+            $peticion->descripcion = $request->input('descripcion');
+            $peticion->destinatario = $request->input('destinatario');
+            $peticion->categoria_id = $request->input('categoria_id');
 
-            $res = $peticione->update();
+            $res = $peticion->update();
             if (!$res) {
                 DB::rollBack();
                 return back()->with('error', 'Petición no actualizada')->withInput();
             }
 
-            // Si sube una imagen nueva, sustituye a la anterior
-            if ($request->hasFile('file')) {
-                $archivosAntiguos = $peticione->files;
-
-                $res_file = $this->fileUpload($request, $peticione->id);
-                if (!$res_file) {
-                    DB::rollBack();
-                    return back()->with('error', 'Error subiendo el archivo')->withInput();
-                }
-
-                foreach ($archivosAntiguos as $archivo) {
+            $idsEliminar = $request->input('eliminar_files', []);
+            if (!empty($idsEliminar)) {
+                $archivosAEliminar = $peticion->files()->whereIn('id', $idsEliminar)->get();
+                foreach ($archivosAEliminar as $archivo) {
                     $rutasAntiguas[] = $archivo->file_path;
                     $archivo->delete();
+                }
+            }
+
+            if ($request->hasFile('files')) {
+                $res_file = $this->fileUpload($request, $peticion->id);
+                if (!$res_file) {
+                    DB::rollBack();
+                    return back()->with('error', 'Error subiendo los archivos')->withInput();
                 }
             }
 
@@ -238,22 +253,63 @@ class PeticioneController extends Controller
             return back()->with('error', $exception->getMessage())->withInput();
         }
 
-        // El archivo antiguo se borra del disco solo cuando todo se ha guardado bien
         foreach ($rutasAntiguas as $ruta) {
-            Storage::disk('public')->delete($ruta);
+            if (!$ruta) {
+                continue;
+            }
+            $rutaLimpia = ltrim($ruta, '/');
+            Storage::disk('public')->delete($rutaLimpia);
+
+            $rutaPublica = public_path($rutaLimpia);
+            if (file_exists($rutaPublica)) {
+                @unlink($rutaPublica);
+            }
         }
 
-        return redirect()->route('peticiones.mine')->with('success', 'Petición actualizada correctamente.');
+        return redirect()->route('peticiones.index')->with('success', 'Petición actualizada correctamente.');
     }
 
     public function destroy($id)
     {
-        $peticione = Peticione::findOrFail($id);
-        if ($peticione->firmantes > 0) {
-            return response()->json(['message' => 'Error peticion firmada no se puede borrar'], 409);
-        }
-        $peticione->delete();
-        return response()->json(['message' => 'Peticion eliminada', 'data' => $peticione], 200);
+        $peticione = Peticione::with('files')->findOrFail($id);
 
+        if ($peticione->user_id != Auth::id()) {
+            abort(403, 'No puedes eliminar una petición que no es tuya.');
+        }
+
+        if ($peticione->firmantes > 0) {
+            return back()->with('error', 'No se puede borrar una petición que ya tiene firmas.');
+        }
+
+        $rutasAntiguas = [];
+
+        DB::beginTransaction();
+        try {
+            foreach ($peticione->files as $archivo) {
+                $rutasAntiguas[] = $archivo->file_path;
+                $archivo->delete();
+            }
+
+            $peticione->delete();
+            DB::commit();
+        } catch (\Exception $exception) {
+            DB::rollBack();
+            return back()->with('error', $exception->getMessage());
+        }
+
+        foreach ($rutasAntiguas as $ruta) {
+            if (!$ruta) {
+                continue;
+            }
+            $rutaLimpia = ltrim($ruta, '/');
+            Storage::disk('public')->delete($rutaLimpia);
+
+            $rutaPublica = public_path($rutaLimpia);
+            if (file_exists($rutaPublica)) {
+                @unlink($rutaPublica);
+            }
+        }
+
+        return redirect()->route('peticiones.mine')->with('success', 'Petición eliminada correctamente.');
     }
 }

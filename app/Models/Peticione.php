@@ -32,7 +32,7 @@ class Peticione extends Model
         $file = $this->files->first();
 
         return $file
-            ? asset('storage/' . $file->file_path)
+            ? asset($file->file_path)
             : asset('img/peticionPaliativos.webp');
     }
 

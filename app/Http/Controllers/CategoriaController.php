@@ -41,7 +41,7 @@ class CategoriaController extends Controller
      $categoria = Categoria::findOrFail($id);
      $peticiones = $categoria->peticiones()->get();
      $cantidad = $peticiones->count();
-     return response()->json(['messaje'=>'Peticiones De Categoria Encontrada','data'=>$cantidad, $peticiones], 202);
+     return response()->json(['messaje'=>'peticiones De Categoria Encontrada','data'=>$cantidad, $peticiones], 202);
     }
 }
 

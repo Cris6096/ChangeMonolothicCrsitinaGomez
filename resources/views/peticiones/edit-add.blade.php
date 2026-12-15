@@ -80,15 +80,63 @@
                     <div class="row">
                         <div class="col-12 col-lg-8 offset-lg-2">
                             <div class="d-flex gap-2 mb-2">
-                                <button type="button" class="btn btn-outline-secondary fw-bold flex-fill flex-md-grow-0" disabled><i class="bi bi-image"></i> Crear imagen</button>
-                                <input type="file" id="file" name="file" accept="image/*" class="d-none">
-                                <button type="button" id="botonFoto" class="btn btn-outline-dark fw-bold flex-fill flex-md-grow-0"><i class="bi bi-upload"></i> Usar mi foto</button>
+                                <button type="button" class="btn btn-outline-secondary fw-bold flex-fill flex-md-grow-0" disabled>
+                                    <i class="bi bi-image"></i> Crear imagen
+                                </button>
+                                <input type="file" id="files" name="files[]" accept="image/*" multiple class="d-none">
+                                <button type="button" id="botonFoto" class="btn btn-outline-dark fw-bold flex-fill flex-md-grow-0">
+                                    <i class="bi bi-upload"></i> Usar mis fotos
+                                </button>
                                 <small id="nombreArchivo" class="text-muted align-self-center"></small>
                             </div>
-                            @error('file')
+
+                            @error('files')
                             <div class="text-danger small mb-2">{{ $message }}</div>
                             @enderror
-                            <div class="mb-4"></div>
+                            @error('files.*')
+                            <div class="text-danger small mb-2">{{ $message }}</div>
+                            @enderror
+
+                            {{-- Imágenes actuales al editar --}}
+                            @if ($editando && $peticione->files->count())
+                                <div class="mb-2">
+                                    <small class="text-muted d-block mb-1">Imágenes actuales (marca o pulsa quitar para eliminarlas al guardar):</small>
+                                    <div class="d-flex flex-row flex-wrap gap-2">
+                                        @foreach ($peticione->files as $archivo)
+                                            @php
+                                                $rutaLimpia = ltrim($archivo->file_path, '/');
+
+                                                if (file_exists(public_path('storage/' . $rutaLimpia))) {
+                                                    $srcActual = asset('storage/' . $rutaLimpia);
+                                                } elseif (file_exists(public_path($rutaLimpia))) {
+                                                    $srcActual = asset($rutaLimpia);
+                                                } elseif (file_exists(public_path('storage/peticiones/' . $archivo->name))) {
+                                                    $srcActual = asset('storage/peticiones/' . $archivo->name);
+                                                } else {
+                                                    $srcActual = asset('peticiones/' . $archivo->name);
+                                                }
+                                            @endphp
+                                            <div class="position-relative d-inline-block flex-shrink-0" data-file-card="{{ $archivo->id }}">
+                                                <img src="{{ $srcActual }}"
+                                                     alt="{{ $archivo->name }}"
+                                                     class="d-block rounded border"
+                                                     style="width: 110px; height: 80px; object-fit: cover;">
+                                                <input type="checkbox"
+                                                       class="d-none check-eliminar-archivo"
+                                                       name="eliminar_files[]"
+                                                       value="{{ $archivo->id }}">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 py-0 px-1 btn-quitar-actual"
+                                                        title="Quitar imagen"
+                                                        aria-label="Quitar imagen actual">&times;</button>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            {{-- Previsualización de nuevas imágenes en línea --}}
+                            <div id="previewContainer" class="d-flex flex-row flex-wrap gap-2 mb-4"></div>
 
                             <h2 class="fw-bold">La causa</h2>
                             <label for="causa" class="visually-hidden">Describe la causa de tu petición</label>
@@ -204,16 +252,93 @@
     const crearPeticion = document.getElementById('crearPeticion');
     let pasoActual = 0;
 
-    // Archivo
+    // Archivos múltiples acumulables, previsualización en línea y eliminación
     const editando = @json($editando);
-    const inputFile = document.getElementById('file');
+    const inputFiles = document.getElementById('files');
     const nombreArchivo = document.getElementById('nombreArchivo');
+    const previewContainer = document.getElementById('previewContainer');
+    const archivosAcumulados = new DataTransfer();
 
-    document.getElementById('botonFoto').addEventListener('click', () => inputFile.click());
+    document.getElementById('botonFoto').addEventListener('click', () => inputFiles.click());
 
-    inputFile.addEventListener('change', () => {
-        nombreArchivo.textContent = inputFile.files.length ? inputFile.files[0].name : '';
+    // Alternar marcado para eliminar imágenes actuales al editar
+    document.querySelectorAll('.btn-quitar-actual').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tarjeta = btn.closest('[data-file-card]');
+            const checkbox = tarjeta.querySelector('.check-eliminar-archivo');
+            checkbox.checked = !checkbox.checked;
+            tarjeta.classList.toggle('opacity-50', checkbox.checked);
+            tarjeta.classList.toggle('border-danger', checkbox.checked);
+        });
+    });
+
+    // Quitar una imagen nueva del DataTransfer antes de enviar
+    const quitarNuevaImagen = (indiceAQuitar) => {
+        const nuevoTransfer = new DataTransfer();
+        Array.from(archivosAcumulados.files).forEach((archivo, idx) => {
+            if (idx !== indiceAQuitar) {
+                nuevoTransfer.items.add(archivo);
+            }
+        });
+
+        archivosAcumulados.items.clear();
+        Array.from(nuevoTransfer.files).forEach((archivo) => {
+            archivosAcumulados.items.add(archivo);
+        });
+
+        inputFiles.files = archivosAcumulados.files;
+        renderizarPrevisualizacion();
+    };
+
+    const renderizarPrevisualizacion = () => {
+        previewContainer.innerHTML = '';
+        const archivos = Array.from(archivosAcumulados.files);
+
+        if (!archivos.length) {
+            nombreArchivo.textContent = '';
+            return;
+        }
+
+        nombreArchivo.textContent = archivos.length === 1
+            ? archivos[0].name
+            : `${archivos.length} imágenes seleccionadas`;
         nombreArchivo.classList.remove('text-danger');
+
+        archivos.forEach((archivo, idx) => {
+            if (!archivo.type.startsWith('image/')) return;
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'position-relative d-inline-block flex-shrink-0';
+
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(archivo);
+            img.alt = archivo.name;
+            img.className = 'd-block rounded border';
+            img.style.width = '110px';
+            img.style.height = '80px';
+            img.style.objectFit = 'cover';
+            img.onload = () => URL.revokeObjectURL(img.src);
+
+            const btnQuitar = document.createElement('button');
+            btnQuitar.type = 'button';
+            btnQuitar.className = 'btn btn-sm btn-danger position-absolute top-0 end-0 m-1 py-0 px-1';
+            btnQuitar.innerHTML = '&times;';
+            btnQuitar.title = 'Quitar imagen';
+            btnQuitar.setAttribute('aria-label', 'Quitar imagen');
+            btnQuitar.addEventListener('click', () => quitarNuevaImagen(idx));
+
+            wrapper.appendChild(img);
+            wrapper.appendChild(btnQuitar);
+            previewContainer.appendChild(wrapper);
+        });
+    };
+
+    inputFiles.addEventListener('change', () => {
+        Array.from(inputFiles.files).forEach((archivo) => {
+            archivosAcumulados.items.add(archivo);
+        });
+        inputFiles.files = archivosAcumulados.files;
+        renderizarPrevisualizacion();
     });
 
     const mostrarPaso = (indice) => {
@@ -241,8 +366,8 @@
         ];
         const formularioValido = camposIniciales.every((campo) => campo.reportValidity());
 
-        if (formularioValido && !editando && !inputFile.files.length) {
-            nombreArchivo.textContent = 'Selecciona una imagen';
+        if (formularioValido && !editando && !archivosAcumulados.files.length) {
+            nombreArchivo.textContent = 'Selecciona al menos una imagen';
             nombreArchivo.classList.add('text-danger');
             return;
         }
@@ -267,6 +392,7 @@
     });
 
     crearPeticion.addEventListener('click', () => {
+        inputFiles.files = archivosAcumulados.files;
         formPeticion.submit();
     });
 
