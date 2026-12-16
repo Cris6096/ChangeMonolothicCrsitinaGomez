@@ -1,4 +1,5 @@
 @extends('layouts.admin')
+
 @section('content')
     <style>
         .imagen {
@@ -14,6 +15,28 @@
             <div class="mb-3">
                 <a href="{{ route('admin.categorias.create') }}" class="btn btn-success">Agregar Categoría</a>
             </div>
+
+            @if (session('success'))
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            @if (session('error'))
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    {{ session('error') }}
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="alert alert-danger" role="alert">
+                    <ul class="mb-0">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             @foreach($categorias as $categoria)
                 <div class="card flex-row m-auto mb-2">
