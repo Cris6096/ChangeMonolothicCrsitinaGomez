@@ -1,21 +1,23 @@
 @extends('layouts.admin')
+
 @section('content')
-    <style>
-        .imagen{
-            width: 100%;
-            height: 100%;
-        }
-    </style>
     <div class="container">
         <h2 class="py-5 text-center">Usuarios Registrados</h2>
 
-        <div class="">
-            {{-- Agregar usuario --}}
+        @if (session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger">{{ session('error') }}</div>
+        @endif
+
+        <div>
             <div class="mb-3">
                 <a href="{{ route('admin.users.create') }}" class="btn btn-success">Agregar Usuario</a>
             </div>
 
-            <table class="table">
+            <table class="table align-middle">
                 <thead>
                 <tr>
                     <th>ID</th>
@@ -25,25 +27,35 @@
                 </tr>
                 </thead>
                 <tbody>
-                @foreach($users as $user)
+                @forelse($users as $user)
                     <tr>
                         <td>{{ $user->id }}</td>
                         <td>{{ $user->name }}</td>
                         <td>{{ $user->email }}</td>
                         <td>
-                            <a href="{{ route('admin.users.edit', $user->id) }}" class="btn btn-primary">Editar</a>
-                            <form action="{{ route('admin.users.delete', $user->id) }}" method="post" style="display: inline-block;">
+                            <a href="{{ route('admin.users.edit', $user->id) }}" class="btn btn-primary mr-2">Editar</a>
+                            <form action="{{ route('admin.users.delete', $user->id) }}" method="post" class="d-inline m-0">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="btn btn-danger">Eliminar</button>
+                                <button type="submit" class="btn btn-danger" onclick="return confirm('¿Estás seguro de que quieres eliminar este usuario?')">
+                                    Eliminar
+                                </button>
                             </form>
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="4" class="text-center">No hay usuarios registrados.</td>
+                    </tr>
+                @endforelse
                 </tbody>
             </table>
 
-            {!! $users->links() !!}
+            @if ($users instanceof \Illuminate\Pagination\LengthAwarePaginator)
+                <div class="d-flex justify-content-center mt-4">
+                    {{ $users->onEachSide(1)->links('pagination::bootstrap-4') }}
+                </div>
+            @endif
         </div>
     </div>
 @endsection
