@@ -61,12 +61,20 @@
                         <div class="d-flex flex-wrap gap-2 align-items-center">
                             <a href="{{ route('admin.peticiones.show', $peticion->id) }}" class="btn btn-danger">Ver detalle</a>
                             <a href="{{ route('admin.peticiones.edit', $peticion->id) }}" class="btn btn-danger">Update</a>
+
+                            <form method="POST" action="{{ route('admin.peticiones.estado', $peticion->id) }}" class="d-inline m-0">
+                                @csrf
+                                @method('PUT')
+                                <button type="submit" class="btn btn-danger">Cambiar estado</button>
+                            </form>
+
                             <form method="post" action="{{ route('admin.peticiones.delete', $peticion->id) }}" class="d-inline m-0">
                                 @csrf
                                 @method('DELETE')
                                 <button onclick="return confirm('¿Estás seguro de que quieres eliminar esta petición?')" type="submit" class="btn btn-danger">Delete</button>
                             </form>
                         </div>
+
                     </div>
                 </div>
             @endforeach

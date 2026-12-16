@@ -15,7 +15,7 @@
     <!-- Barra de navegación -->
     <nav class="navbar navbar-expand-md navbar-light bg-white shadow-sm">
         <div class="container">
-            <a class="navbar-brand" href="{{ url('/') }}">
+            <a class="navbar-brand" href="{{ url('admin.peticiones.index') }}">
                Volver a Inicio
             </a>
             <!-- Puedes personalizar la barra de navegación según tus necesidades -->

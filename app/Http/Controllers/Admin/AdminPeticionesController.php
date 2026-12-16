@@ -238,4 +238,15 @@ class AdminPeticionesController extends Controller
 
         return view('admin.peticiones.show', compact('peticione', 'categorias'));
     }
+
+    public function cambiarEstado($id)
+    {
+        $peticione = Peticione::findOrFail($id);
+
+        $peticione->estado = ($peticione->estado === 'aceptada') ? 'pendiente' : 'aceptada';
+        $peticione->save();
+
+        return redirect()->route('admin.peticiones.index')
+            ->with('success', 'Estado actualizado a ' . $peticione->estado . '.');
+    }
 }
