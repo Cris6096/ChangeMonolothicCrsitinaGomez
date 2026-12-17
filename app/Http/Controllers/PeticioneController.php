@@ -19,7 +19,8 @@ class PeticioneController extends Controller
 
     public function index()
     {
-        $peticiones = Peticione::with(['user', 'categoria', 'files'])->paginate(4);
+
+        $peticiones = Peticione::with(['user', 'categoria', 'files'])->where('estado','aceptada')->paginate(5);
         $categorias = Categoria::all();
 
         return view('peticiones.index', compact('peticiones', 'categorias'));
@@ -32,10 +33,7 @@ class PeticioneController extends Controller
         $yaFirmada = Auth::check()
             && Auth::user()->firmas()->wherePivot('peticione_id', $peticione->id)->exists();
 
-        $otras = Peticione::with(['user', 'files'])
-            ->where('id', '!=', $peticione->id)
-            ->take(4)
-            ->get();
+        $otras = Peticione::with(['user', 'files'])->where('id', '!=', $peticione->id)->take(4)->get();
 
         return view('peticiones.show', compact('peticione', 'yaFirmada', 'otras'));
     }

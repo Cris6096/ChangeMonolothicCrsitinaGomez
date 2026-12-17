@@ -29,7 +29,7 @@ Route::controller(PeticioneController::class)->group(function () {
     Route::delete('peticiones/{id}', 'delete')->name('peticiones.delete');
     Route::put('peticiones/{id}', 'update')->name('peticiones.update');
     Route::post('peticiones/firmar/{id}', 'firmar')->name('peticiones.firmar');
-    Route::get('peticiones/edit/{id}', 'edit')->name('peticiones.edit'); // Apuntando a 'edit'
+    Route::get('peticiones/edit/{id}', 'edit')->name('peticiones.edit');
 });
 
 

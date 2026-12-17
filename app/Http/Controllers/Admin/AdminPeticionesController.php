@@ -188,7 +188,7 @@ class AdminPeticionesController extends Controller
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Error peticion firmada no se puede borrar'], 409);
             }
-            return back()->with('error', 'Error: no se puede borrar una petición que ya tiene firmas.');
+            return back()->with('error', 'No se puede borrar una petición que ya tiene firmas.');
         }
 
         $rutasAntiguas = [];

@@ -15,10 +15,9 @@
     <!-- Barra de navegación -->
     <nav class="navbar navbar-expand-md navbar-light bg-white shadow-sm">
         <div class="container">
-            <a class="navbar-brand" href="{{ url('admin.peticiones.index') }}">
+            <a class="navbar-brand" href="{{ route('admin.peticiones.index') }}">
                Volver a Inicio
             </a>
-            <!-- Puedes personalizar la barra de navegación según tus necesidades -->
         </div>
     </nav>
 
@@ -41,6 +40,14 @@
                         <li class="nav-item">
                             <a class="btn btn-light" href="{{ route('admin.users.index') }}">
                                 Usuarios
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-light">
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-light">Cerrar sesión</button>
+                                </form>
                             </a>
                         </li>
                     </ul>
